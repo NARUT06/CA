@@ -1,0 +1,1833 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مشروع تحريك سمكة ثلاثية الأبعاد</title>
+
+  <!-- كل الملفات محلية: الصفحة تعمل بدون أي اتصال بالإنترنت -->
+  <link rel="stylesheet" href="assets/fonts/fonts.css" />
+  <link rel="stylesheet" href="assets/css/tailwind.css" />
+
+  <!-- Three.js + GLTFLoader (نسخة محلية) -->
+  <script src="assets/vendor/three.min.js"></script>
+  <script src="assets/vendor/GLTFLoader.js"></script>
+
+  <style>
+    :root {
+      --bg-navy: #0F172A;
+      --bg-card: #1E293B;
+      --accent-cyan: #38BDF8;
+      --accent-emerald: #10B981;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Cairo', 'Tajawal', 'Noto Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+      background-color: var(--bg-navy);
+      color: #F8FAFC;
+      overflow-x: hidden;
+      margin: 0;
+    }
+
+    /* Glass card effect */
+    .glass-card {
+      background: rgba(30, 41, 59, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+    }
+
+    .glass-card-emerald {
+      background: rgba(30, 41, 59, 0.8);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+    }
+
+    /* Smooth slide transitions */
+    .slide {
+      display: none;
+      opacity: 0;
+      transform: translateY(14px) scale(0.99);
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .slide.active {
+      display: flex;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Custom range sliders */
+    input[type="range"].cyber-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: #0F172A;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      outline: none;
+    }
+
+    input[type="range"].cyber-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38BDF8, #10B981);
+      cursor: pointer;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.7);
+      border: 2px solid #F8FAFC;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"].cyber-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    input[type="range"].cyber-slider.emerald::-webkit-slider-thumb {
+      background: linear-gradient(135deg, #10B981, #34D399);
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.75);
+    }
+
+    input[type="range"].cyber-slider.cyan::-webkit-slider-thumb {
+      background: linear-gradient(135deg, #22D3EE, #38BDF8);
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.75);
+    }
+
+    /* Subtle animated gradient background */
+    .ocean-glow {
+      background:
+        radial-gradient(circle at 18% 20%, rgba(56, 189, 248, 0.14) 0%, transparent 42%),
+        radial-gradient(circle at 82% 78%, rgba(16, 185, 129, 0.12) 0%, transparent 45%),
+        radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 1) 0%, rgba(9, 14, 28, 1) 100%);
+    }
+
+    /* Three.js canvas wrapper */
+    #fish-canvas-container {
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #fish-canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* Scrollbar styling */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0F172A;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 999px;
+    }
+
+    /* Floating hint badge */
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 0.75; transform: translateY(0); }
+      50% { opacity: 1; transform: translateY(-3px); }
+    }
+    .pulse-soft {
+      animation: pulse-soft 2.6s infinite ease-in-out;
+    }
+
+    /* Active selected bone button glow */
+    .bone-btn.active {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: #F59E0B;
+      color: #FDE68A;
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.45);
+      transform: translateY(-1px);
+    }
+  </style>
+</head>
+<body class="ocean-glow min-h-screen flex flex-col justify-between selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Navigation Bar -->
+  <header class="w-full px-4 sm:px-8 py-4 flex items-center justify-between border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md sticky top-0 z-40">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-emerald-400 flex items-center justify-center shadow-lg shadow-sky-500/20 text-slate-950 font-black text-lg">
+        3D
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-extrabold text-white leading-tight">تحريك سمكة ثلاثية الأبعاد</h1>
+        <p class="text-[11px] sm:text-xs text-sky-400 font-semibold">Blender 3D Modeling • Rigging • Animation</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3">
+    </div>
+  </header>
+
+  <!-- Main Presentation Area -->
+  <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 py-4 sm:py-6 flex flex-col lg:flex-row gap-6 items-stretch">
+
+    <!-- 3D Interactive Viewport Column (Always Visible) -->
+    <section class="w-full lg:w-[45%] order-1 lg:order-2 flex flex-col min-h-[380px] sm:min-h-[460px] lg:min-h-[520px]">
+      <div class="glass-card rounded-3xl flex-1 flex flex-col relative overflow-hidden">
+        <!-- Three.js 3D Canvas Container -->
+        <div id="fish-canvas-container" class="w-full flex-1 min-h-[320px] sm:min-h-[380px] relative z-10"></div>
+
+      </div>
+    </section>
+
+    <!-- Slide Content Column -->
+    <section class="w-full lg:w-[55%] order-2 lg:order-1 flex flex-col justify-center">
+
+      <!-- SLIDE 1: Cover -->
+      <!-- SLIDE 1: Course cover -->
+      <article class="slide active flex-col gap-5 justify-center" data-slide="0">
+        <div class="inline-flex items-center gap-2 self-start px-4 py-1.5 rounded-full bg-sky-500/10 border border-sky-400/30 text-sky-300 text-xs sm:text-sm font-bold">
+          <span>مقرر Computer Animation</span>
+        </div>
+
+        <h2 class="text-3xl sm:text-[2.6rem] font-black leading-tight text-white">
+          Computer Animation
+          <span class="block mt-2 bg-gradient-to-l from-sky-400 via-cyan-300 to-emerald-400 bg-clip-text text-transparent text-2xl sm:text-4xl">
+            تحريك حاسوبي
+          </span>
+        </h2>
+
+        <div class="glass-card rounded-2xl p-5 border-r-4 border-r-sky-400 shrink-0">
+          <p class="text-xs text-slate-400 font-semibold">فريق العمل</p>
+          <p class="text-lg sm:text-xl font-extrabold text-white mt-1 leading-relaxed">
+            محمد جهاد &nbsp;·&nbsp; محمد عزت &nbsp;·&nbsp; محمد جمال
+          </p>
+        </div>
+
+        <div class="glass-card-emerald rounded-2xl p-5 flex flex-col sm:flex-row gap-4 sm:gap-10 shrink-0">
+          <div>
+            <p class="text-xs text-slate-400 font-semibold">أستاذ المادة</p>
+            <p class="text-base sm:text-lg font-extrabold text-white mt-0.5">د. بدريه</p>
+          </div>
+          <div>
+            <p class="text-xs text-slate-400 font-semibold">معيدة المادة</p>
+            <p class="text-base sm:text-lg font-extrabold text-white mt-0.5">م. سهام</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="slide flex-col gap-4" data-slide="1">
+        <div class="inline-flex items-center gap-2 self-start px-4 py-1.5 rounded-full bg-sky-500/10 border border-sky-400/30 text-sky-300 text-xs sm:text-sm font-bold">
+          <span>عرض تقديمي تفاعلي ثلاثي الأبعاد</span>
+        </div>
+
+        <h2 class="text-3xl sm:text-[2.6rem] font-black leading-tight text-white">
+          مشروع تحريك سمكة ثلاثية الأبعاد
+          <span class="block mt-2 bg-gradient-to-l from-sky-400 via-cyan-300 to-emerald-400 bg-clip-text text-transparent text-2xl sm:text-4xl">
+            3D Fish Animation
+          </span>
+        </h2>
+
+        <p class="text-slate-300 text-base sm:text-lg leading-relaxed max-w-2xl">
+          تطبيق عملي شامل باستخدام برنامج <strong class="text-sky-400">Blender</strong> يغطي تجهيز وتقسيم المجسم، بناء هيكل عظمي من <strong class="text-emerald-400">32 عظمة</strong>، إنشاء تعبيرات الوجه بـ <strong class="text-sky-300">Shape Keys</strong>، وتحريك السمكة على مسار ثلاثي الأبعاد.
+        </p>
+
+        <div class="flex flex-wrap gap-2 justify-start" dir="ltr">
+          <span class="px-3 py-1 rounded-lg bg-slate-900/90 border border-slate-700 text-xs font-bold text-sky-300">Blender 5.2</span>
+          <span class="px-3 py-1 rounded-lg bg-slate-900/90 border border-slate-700 text-xs font-bold text-emerald-300">32-Bone Rig</span>
+          <span class="px-3 py-1 rounded-lg bg-slate-900/90 border border-slate-700 text-xs font-bold text-cyan-300">Shape Keys</span>
+        </div>
+      </article>
+
+      <!-- SLIDE 2: Project Requirements -->
+      <article class="slide flex-col gap-4 justify-center" data-slide="2">
+        <div>
+          <span class="text-sky-400 text-sm font-bold">الشريحة الثانية</span>
+          <h2 class="text-2xl sm:text-[2rem] font-black text-white mt-1 leading-snug">متطلبات المشروع وخطة العمل</h2>
+        </div>
+
+        <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+          تم تقسيم العمل إلى أربع مراحل أساسية لضمان حركة سباحة طبيعية وتعبيرات وجه دقيقة دون أي تشوه في المجسم:
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="glass-card rounded-2xl p-4 hover:border-sky-400/50 transition">
+            <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-300 font-black mb-3">01</div>
+            <h3 class="font-extrabold text-white text-base">تجهيز وتقسيم المجسم</h3>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed">
+              فصل الرأس عن الجسم وتنظيف الـ Topology وفصل كرة العين (<code class="text-sky-300 font-bold">Mesh Separation</code>) لتجنب تشوهها أثناء التحريك.
+            </p>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 hover:border-emerald-400/50 transition">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-300 font-black mb-3">02</div>
+            <h3 class="font-extrabold text-white text-base">الهيكل العظمي (32 عظمة)</h3>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed">
+              بناء <strong class="text-emerald-300">Armature</strong> مكوّن من 32 عظمة (25 للتشوه و7 للتحكم) للرأس والجسم والذيل والزعانف، مع ربط المجسم بـ Automatic Weights.
+            </p>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 hover:border-sky-400/50 transition">
+            <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-cyan-300 font-black mb-3">03</div>
+            <h3 class="font-extrabold text-white text-base">تعبيرات الوجه (Shape Keys)</h3>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed">
+              إنشاء مفتاحي <strong class="text-sky-300">Blink</strong> (الرمش) و <strong class="text-emerald-300">Happiness</strong> (ابتسامة عريضة) فوق الوضع الأساسي <code class="text-slate-200">Basis</code>.
+            </p>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 hover:border-emerald-400/50 transition">
+            <div class="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-indigo-300 font-black mb-3">04</div>
+            <h3 class="font-extrabold text-white text-base">الحركة على مسار</h3>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed">
+              استخدام منحنى <strong class="text-indigo-300">Bezier Curve</strong> مع قيد <code class="text-sky-300">Follow Path</code> لتسبح السمكة بانسيابية في الفضاء ثلاثي الأبعاد.
+            </p>
+          </div>
+        </div>
+      </article>
+
+      <!-- SLIDE 3: Mesh Separation (Exploded View) -->
+      <article class="slide flex-col gap-4 justify-center" data-slide="3">
+        <div>
+          <span class="text-sky-400 text-sm font-bold">الشريحة الثالثة</span>
+          <h2 class="text-2xl sm:text-[2rem] font-black text-white mt-1 leading-snug">تقسيم المجسم إلى أجزاء</h2>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 flex flex-col gap-3">
+          <div class="flex items-start gap-3">
+            <span class="w-6 h-6 rounded-full bg-sky-500/20 text-sky-300 flex items-center justify-center text-xs font-black shrink-0 mt-0.5">1</span>
+            <p class="text-sm sm:text-base text-slate-200 leading-relaxed">
+              <strong class="text-white">فصل الرأس عن الجسم:</strong> تم تحديد أجزاء الرأس وفصلها لتسهيل تعديل ملامح الوجه وإضافة الـ Shape Keys دون التأثير على بقية جسم السمكة.
+            </p>
+          </div>
+
+          <div class="flex items-start gap-3">
+            <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-xs font-black shrink-0 mt-0.5">2</span>
+            <p class="text-sm sm:text-base text-slate-200 leading-relaxed">
+              <strong class="text-white">فصل كرة العينين:</strong> فُصلت العينان عن الرأس حتى لا تتشوه عند إغلاق الجفون.
+            </p>
+          </div>
+
+          <div class="flex items-start gap-3">
+            <span class="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-300 flex items-center justify-center text-xs font-black shrink-0 mt-0.5">3</span>
+            <p class="text-sm sm:text-base text-slate-200 leading-relaxed">
+              <strong class="text-white">تنظيم الأجزاء والزعانف:</strong> تمييز الرأس، الجسم، العينين، الزعانف الجانبية، والذيل كأجزاء متناسقة وجاهزة لعملية الـ Rigging.
+            </p>
+          </div>
+        </div>
+
+        <!-- Interactive Exploded View Toggle -->
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="btn-explode-toggle" type="button" class="px-6 py-3.5 rounded-2xl bg-gradient-to-l from-sky-500 to-emerald-500 hover:from-sky-400 hover:to-emerald-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-sky-500/25 transition active:scale-95 flex items-center gap-2">
+            <span id="explode-btn-icon">✨</span>
+            <span id="explode-btn-label">تفكيك الأجزاء (Exploded View)</span>
+          </button>
+        </div>
+      </article>
+
+      <!-- SLIDE 4: Skeleton & Rigging (8 Bones) -->
+      <article class="slide flex-col gap-4 justify-center" data-slide="4">
+        <div>
+          <span class="text-emerald-400 text-sm font-bold">الشريحة الرابعة</span>
+          <h2 class="text-2xl sm:text-[2rem] font-black text-white mt-1 leading-snug">الهيكل العظمي والـ Rigging (32 عظمة)</h2>
+        </div>
+
+        <div class="glass-card-emerald rounded-2xl p-4 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm sm:text-base text-slate-200 leading-relaxed">
+              اضغط على أي عظمة لإبرازها على المجسم:
+            </p>
+            <button id="btn-clear-bone" type="button" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-600/60 text-[11px] font-bold text-slate-300 transition active:scale-95">
+              إلغاء التحديد
+            </button>
+          </div>
+
+          <div id="bone-buttons-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center text-xs font-bold pr-1">
+            <button type="button" data-bone="0" class="bone-btn min-h-[38px] shrink-0 p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-emerald-500/30 text-emerald-300 transition active:scale-95 cursor-pointer">1. Root / Head</button>
+            <button type="button" data-bone="1" class="bone-btn min-h-[38px] shrink-0 p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-emerald-500/30 text-emerald-300 transition active:scale-95 cursor-pointer">2. Spine 1</button>
+            <button type="button" data-bone="2" class="bone-btn min-h-[38px] shrink-0 p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-emerald-500/30 text-emerald-300 transition active:scale-95 cursor-pointer">3. Spine 2</button>
+            <button type="button" data-bone="3" class="bone-btn min-h-[38px] shrink-0 p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-emerald-500/30 text-emerald-300 transition active:scale-95 cursor-pointer">4. Spine 3</button>
+            <button type="button" data-bone="4" class="bone-btn min-h-[38px] shrink-0 p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-sky-500/30 text-sky-300 transition active:scale-95 cursor-pointer">5. Tail Base</button>
+            <button type="button" data-bone="5" class="bone-btn min-h-[38px] shrink-0 p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-sky-500/30 text-sky-300 transition active:scale-95 cursor-pointer">6. Tail Tip</button>
+            <button type="button" data-bone="6" class="bone-btn min-h-[38px] shrink-0 p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/30 text-cyan-300 transition active:scale-95 cursor-pointer">7. Left Fin</button>
+            <button type="button" data-bone="7" class="bone-btn min-h-[38px] shrink-0 p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/30 text-cyan-300 transition active:scale-95 cursor-pointer">8. Right Fin</button>
+          </div>
+
+          <!-- Dynamic Arabic Bone Role Description -->
+          <div id="bone-info-box" class="p-3.5 rounded-xl bg-slate-950/45 border border-slate-600/40 text-xs sm:text-sm text-slate-200 leading-relaxed min-h-[54px] flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+            <span id="bone-info-text">اختر أي عظمة من الأزرار بالأعلى لعرض دورها وتلوينها في الهيكل العظمي ثلاثي الأبعاد.</span>
+          </div>
+
+          <p class="text-xs sm:text-sm text-slate-400 leading-relaxed mt-1">
+            رُبط المجسم بالهيكل بـ <strong class="text-slate-200">Automatic Weights</strong> ثم ضُبطت الأوزان يدوياً.
+          </p>
+        </div>
+
+        <!-- Interactive Rig Controls -->
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="btn-xray-toggle" type="button" class="px-5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-emerald-400/50 text-emerald-300 font-extrabold text-sm transition active:scale-95">
+            إخفاء / إظهار الجلد (X-Ray)
+          </button>
+          <button id="btn-swim-toggle" type="button" class="px-5 py-3 rounded-2xl bg-gradient-to-l from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/25 transition active:scale-95">
+            إيقاف / تشغيل حركة السباحة
+          </button>
+        </div>
+      </article>
+
+      <!-- SLIDE 5: Shape Keys (Blink & Happiness) -->
+      <article class="slide flex-col gap-4 justify-center" data-slide="5">
+        <div>
+          <span class="text-sky-400 text-sm font-bold">الشريحة الخامسة</span>
+          <h2 class="text-2xl sm:text-[2rem] font-black text-white mt-1 leading-snug">تعبيرات الوجه (Shape Keys)</h2>
+        </div>
+
+        <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+          ثلاثة مفاتيح فوق المرجع <code class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-mono text-xs">Basis</code>: الرمش والسعادة وفتح الفم، مع الحفاظ على ثبات كرة العين والأسنان:
+        </p>
+
+        <!-- Interactive Shape Key Sliders -->
+        <div class="glass-card rounded-2xl p-4 flex flex-col gap-6">
+          <!-- Blink Slider -->
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <label for="slider-blink" class="font-extrabold text-white text-sm sm:text-base flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-sky-400"></span>
+                الرمش (<code class="text-sky-300">Blink</code>)
+              </label>
+              <span id="blink-value" class="px-2.5 py-0.5 rounded-lg bg-slate-900 border border-sky-500/30 text-sky-300 font-mono text-xs font-bold">0.00</span>
+            </div>
+            <input id="slider-blink" type="range" min="0" max="1" step="0.01" value="0" class="cyber-slider" />
+            <p class="text-xs text-slate-400">يحرك الجفن العلوي للأسفل والجفن السفلي للأعلى لإغلاق العين بنعومة تامة.</p>
+          </div>
+
+          <!-- Happiness Slider -->
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <label for="slider-happy" class="font-extrabold text-white text-sm sm:text-base flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-emerald-400"></span>
+                الابتسامة (<code class="text-emerald-300">Happiness</code>)
+              </label>
+              <span id="happy-value" class="px-2.5 py-0.5 rounded-lg bg-slate-900 border border-emerald-500/30 text-emerald-300 font-mono text-xs font-bold">0.00</span>
+            </div>
+            <input id="slider-happy" type="range" min="0" max="1" step="0.01" value="0" class="cyber-slider emerald" />
+            <p class="text-xs text-slate-400">ينفخ الخدين ويسحب زوايا الفم إلى الخارج والخلف، فيبدو الفم أوسع وأكثر ابتساماً. المفتاح لا يغلق الفم، لأن الشبكة مصمَّمة أصلاً بفم مفتوح.</p>
+          </div>
+
+          <!-- OpenMouth Slider -->
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <label for="slider-mouth" class="font-extrabold text-white text-sm sm:text-base flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-cyan-400"></span>
+                فتح الفم (<code class="text-cyan-300">OpenMouth</code>)
+              </label>
+              <span id="mouth-value" class="px-2.5 py-0.5 rounded-lg bg-slate-900 border border-cyan-500/30 text-cyan-300 font-mono text-xs font-bold">0.00</span>
+            </div>
+            <input id="slider-mouth" type="range" min="0" max="1" step="0.01" value="0" class="cyber-slider cyan" />
+            <p class="text-xs text-slate-400">يفتح الفك السفلي لأسفل موسّعاً الفم حتى تظهر الأسنان وداخل الفم.</p>
+          </div>
+        </div>
+
+      </article>
+
+      <!-- SLIDE 6: Follow Path & Summary -->
+      <!-- SLIDE 7: Requirements vs the delivered file -->
+      <article class="slide flex-col gap-3 justify-center" data-slide="6">
+        <div>
+          <span class="text-emerald-400 text-sm font-bold">الشريحة السادسة</span>
+          <h2 class="text-2xl sm:text-[2rem] font-black text-white mt-1 leading-snug">المتطلبات مقابل ما ينفّذه الملف</h2>
+        </div>
+
+        <div class="glass-card rounded-2xl p-3 sm:p-4 flex flex-col gap-1">
+          <div class="flex items-start gap-2.5 py-1.5 border-b border-white/5">
+            <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-[11px] font-black shrink-0">✓</span>
+            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed"><strong class="text-white">مسار دائري:</strong> منحنى Bézier دائري مغلق (fish_path) بأربع نقاط تحكم مع قيد Follow Path على الهيكل.</p>
+          </div>
+          <div class="flex items-start gap-2.5 py-1.5 border-b border-white/5">
+            <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-[11px] font-black shrink-0">✓</span>
+            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed"><strong class="text-white">الالتفاف:</strong> دورة كاملة عبر مفتاح offset_factor من 1.0 إلى 0.0 خلال 480 إطاراً، ثم استمرار بعدها.</p>
+          </div>
+          <div class="flex items-start gap-2.5 py-1.5 border-b border-white/5">
+            <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-[11px] font-black shrink-0">✓</span>
+            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed"><strong class="text-white">الاقتراب من الكاميرا:</strong> الكاميرا تتحرك وتلتف إلى الأمام وتقترب من الفم في الإطارات الأخيرة.</p>
+          </div>
+          <div class="flex items-start gap-2.5 py-1.5 border-b border-white/5">
+            <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-[11px] font-black shrink-0">✓</span>
+            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed"><strong class="text-white">فتح الفم:</strong> مفتاح OpenMouth على الرأس يُفتح من الإطار 470 إلى 540.</p>
+          </div>
+          <div class="flex items-start gap-2.5 py-1.5 border-b border-white/5">
+            <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-[11px] font-black shrink-0">✓</span>
+            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed"><strong class="text-white">8 عظام أو أكثر:</strong> الهيكل فيه 32 عظمة، منها 25 للتشوه و7 للتحكم (أربع IK للزعانف وIK للفك واللور والذيل).</p>
+          </div>
+          <div class="flex items-start gap-2.5 py-1.5">
+            <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-[11px] font-black shrink-0">✓</span>
+            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed"><strong class="text-white">الرأس منفصل وثلاثة Shape Keys:</strong> الرأس كائن مستقل يحمل Blink و Happiness و OpenMouth، والعينان تحملان Blink مربوطاً بمفتاح الرأس.</p>
+          </div>
+        </div>
+
+      </article>
+
+      <!-- SLIDE 8: Environment, render and the closing shot -->
+      <article class="slide flex-col gap-3 justify-center" data-slide="7">
+        <div>
+          <span class="text-emerald-400 text-sm font-bold">الشريحة السابعة</span>
+          <h2 class="text-2xl sm:text-[2rem] font-black text-white mt-1 leading-snug">البيئة والرندر</h2>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 sm:gap-3 text-center">
+          <div class="glass-card rounded-2xl py-2">
+            <div class="text-lg sm:text-2xl font-black text-sky-300">600</div>
+            <div class="text-[11px] sm:text-xs text-slate-300 mt-0.5">إطاراً</div>
+          </div>
+          <div class="glass-card rounded-2xl py-2">
+            <div class="text-lg sm:text-2xl font-black text-emerald-300">20</div>
+            <div class="text-[11px] sm:text-xs text-slate-300 mt-0.5">ثانية بمعدل 30 إطاراً/ث</div>
+          </div>
+          <div class="glass-card rounded-2xl py-2">
+            <div class="text-lg sm:text-2xl font-black text-cyan-300">1080p</div>
+            <div class="text-[11px] sm:text-xs text-slate-300 mt-0.5">Cycles مع إزالة الضوضاء</div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4">
+          <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+            البيئة كاملة: قاع بحر بكثبان رملية، و12 صخرة، و51 شريحة كلب بحر تتمايل ببطء، و14 فقاعة صاعدة، وضباب مسافة يذوب في لون الماء، وعالم متدرّج، وخمسة أضواء (رئيسي، ملء، خلفي، سفلي، وشعاع علوي ناعم).
+          </p>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mt-2">
+            الحركة: ست رمشات على امتداد المشهد، والسعادة تصعد إلى 0.9 حتى الإطار 545، ومفاتيح IK للزعانف والذيل على طول الشريط، ثم الكاميرا تلتف إلى الأمام وتدخل الفم المفتوح وتنتهي بالتعتيم.
+          </p>
+        </div>
+
+        <figure class="glass-card rounded-2xl overflow-hidden">
+          <img src="assets/img/env_wide_120.jpg" alt="السمكة أمام قاع البحر والصخور والكلب" class="w-full h-auto block" />
+          <figcaption class="px-3 py-2 text-[11px] sm:text-xs text-slate-400">لقطة من المشهد النهائي: السمكة أمام الكاميرا، وخلفها قاع البحر والصخور والكلب والضباب.</figcaption>
+        </figure>
+      </article>
+
+<article class="slide flex-col gap-4 justify-center" data-slide="8">
+        <div>
+          <span class="text-emerald-400 text-sm font-bold">الشريحة الثامنة والختامية</span>
+          <h2 class="text-2xl sm:text-[2rem] font-black text-white mt-1 leading-snug">الحركة على المسار والختام</h2>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 items-stretch">
+        <div class="glass-card rounded-2xl p-4 flex flex-col gap-4">
+          <p class="text-sm sm:text-base text-slate-200 leading-relaxed">
+            الملف النهائي يحتوي منحنى <strong class="text-sky-300">Bézier دائري مغلق</strong> باسم <code class="text-slate-200">fish_path</code> بأربع نقاط تحكم، وقيد <strong class="text-emerald-300">Follow Path</strong> على الهيكل العظمي مع تعقّب المنحنى. قيمة <code class="text-slate-200">offset_factor</code> مفتاحة من 1.0 إلى 0.0 خلال 480 إطاراً (دورة كاملة)، ثم تستمر بعدها فتبقى السمكة سابحة.
+          </p>
+
+          <div class="grid grid-cols-3 gap-2 sm:gap-3 text-center">
+            <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-700/80">
+              <div class="text-lg sm:text-2xl font-black text-sky-400">32</div>
+              <div class="text-[11px] sm:text-xs text-slate-300 mt-0.5">عظمة في الهيكل</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-700/80">
+              <div class="text-lg sm:text-2xl font-black text-emerald-400">3</div>
+              <div class="text-[11px] sm:text-xs text-slate-300 mt-0.5">Shape Keys أساسية</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-700/80">
+              <div class="text-lg sm:text-2xl font-black text-cyan-300">3D</div>
+              <div class="text-[11px] sm:text-xs text-slate-300 mt-0.5">Bezier Follow Path</div>
+            </div>
+          </div>
+        </div>
+
+        <figure class="glass-card rounded-2xl overflow-hidden flex flex-col">
+          <img src="assets/img/env_wide_240.jpg" alt="السمكة على المسار في المشهد النهائي" class="w-full h-full object-cover block" />
+          <figcaption class="px-3 py-2 text-[11px] sm:text-xs text-slate-400">لقطة من المسار: السمكة سابحة في المشهد النهائي.</figcaption>
+        </figure>
+        </div>
+
+        <div class="glass-card-emerald rounded-3xl p-6 text-center relative overflow-hidden">
+          <div class="text-2xl sm:text-3xl font-black bg-gradient-to-l from-sky-400 to-emerald-400 bg-clip-text text-transparent">
+            شكراً لحسن استماعكم!
+          </div>
+        </div>
+      </article>
+
+    </section>
+  </main>
+
+  <!-- Bottom Slide Navigation Controls -->
+  <footer class="w-full px-4 sm:px-8 py-3 border-t border-slate-800/80 bg-slate-900/70 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      <button id="btn-prev" type="button" class="px-4 sm:px-6 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed border border-slate-700 text-white font-bold text-sm transition active:scale-95 flex items-center gap-2">
+        <span>→</span>
+        <span class="hidden sm:inline">السابق</span>
+      </button>
+
+      <!-- Dot Indicators -->
+
+
+      <button id="btn-next" type="button" class="px-4 sm:px-6 py-2.5 rounded-2xl bg-gradient-to-l from-sky-500 to-emerald-500 hover:from-sky-400 hover:to-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold text-sm transition active:scale-95 flex items-center gap-2 shadow-lg shadow-sky-500/20">
+        <span class="hidden sm:inline">التالي</span>
+        <span>←</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- مجسم السمكة الحقيقي (samaka_v1.3) مدمج كـ base64 -->
+  <script src="assets/model/fish.glb.js"></script>
+
+  <!-- Interactive Presentation + Three.js 3D Fish Logic -->
+  <script>
+    window.addEventListener('load', () => {
+      // ==========================================
+      // 1. SLIDE NAVIGATION STATE
+      // ==========================================
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const totalSlides = slides.length;
+      let currentSlide = 0;
+
+      const btnPrev = document.getElementById('btn-prev');
+      const btnNext = document.getElementById('btn-next');
+      const slideCounter = document.getElementById('slide-counter');
+      const dotsContainer = document.getElementById('dots-container');
+      const viewportModeText = document.getElementById('viewport-mode-text') || { textContent: '' };
+
+      // Dot indicators are intentionally not built in the presentation build
+      const dots = [];
+
+      // State shared with 3D scene
+      const sceneState = {
+        exploded: false,
+        explodeProgress: 0,
+        xray: false,
+        swimming: true,
+        blinkValue: 0,
+        happyValue: 0,
+        mouthValue: 0,
+        selectedBoneIndex: null
+      };
+
+      // Optional: Hardcode your hosted Blender model path here, e.g. "./fish.glb"
+      const CUSTOM_MODEL_URL = "";
+      let customModelGroup = null;
+      let customMixer = null;
+      let customSkeletonGroup = null;
+      let customParts = [];
+      let customMorphMeshes = [];
+      let customBones = [];
+      let customBoneOrigPos = [];
+      let customBoneVisuals = [];
+      let customExplodeDist = 1.4;
+      let originalBoneButtonsHTML = '';
+      let swimRig = [];
+      let explodeGroup = null;
+      let explodeParts = [];
+      const tmpQuat = new THREE.Quaternion();
+      const SWIM_BONES = [
+        { name: 'Body', amp: 0.06, freq: 3.4, phase: 0.0 },
+        { name: 'Tail_01', amp: 0.26, freq: 3.4, phase: -0.7 },
+        { name: 'Tail_02', amp: 0.34, freq: 3.4, phase: -1.4 },
+        { name: 'PectoralFin_L_01', amp: 0.20, freq: 2.3, phase: 0.5 },
+        { name: 'PectoralFin_R_01', amp: -0.20, freq: 2.3, phase: 0.5 },
+        { name: 'PelvicFin_L_01', amp: 0.13, freq: 2.7, phase: 1.1 },
+        { name: 'PelvicFin_R_01', amp: -0.13, freq: 2.7, phase: 1.1 }
+      ];
+      const SWIM_AXIS = new THREE.Vector3(0, 0, 1);
+
+      function goToSlide(index) {
+        currentSlide = Math.max(0, Math.min(totalSlides - 1, index));
+
+        slides.forEach((s, i) => {
+          s.classList.toggle('active', i === currentSlide);
+        });
+
+        dots.forEach((d, i) => {
+          if (i === currentSlide) {
+            d.className = 'w-7 h-2.5 rounded-full transition-all duration-300 bg-gradient-to-l from-sky-400 to-emerald-400';
+          } else {
+            d.className = 'w-2.5 h-2.5 rounded-full transition-all duration-300 bg-slate-600 hover:bg-sky-400';
+          }
+        });
+
+        if (slideCounter) slideCounter.textContent = `${currentSlide + 1} / ${totalSlides}`;
+        btnPrev.disabled = currentSlide === 0;
+        btnNext.disabled = currentSlide === totalSlides - 1;
+
+        // Contextual 3D Viewport Mode per slide
+        // Camera framing: wide for the overview slides, a head close-up on the
+        // shape-key slide, so the morph deformation is visible at panel size.
+        if (currentSlide === 5) {
+          camera.position.set(-0.55, 0.28, 3.05);
+        } else {
+          camera.position.set(0, 0.7, 6.2);
+        }
+        if (currentSlide === 1) {
+          viewportModeText.textContent = 'الغلاف: سباحة حية ثلاثية الأبعاد';
+          sceneState.exploded = false;
+          sceneState.xray = false;
+          sceneState.swimming = true;
+          applyMaterials();
+        } else if (currentSlide === 2) {
+          viewportModeText.textContent = 'نظرة عامة على مجسم السمكة';
+          sceneState.exploded = false;
+          sceneState.xray = false;
+          sceneState.swimming = true;
+          applyMaterials();
+        } else if (currentSlide === 3) {
+          viewportModeText.textContent = 'وضع تقسيم المجسم (Exploded View)';
+          sceneState.xray = false;
+          sceneState.swimming = false;
+          applyMaterials();
+        } else if (currentSlide === 4) {
+          viewportModeText.textContent = 'وضع الهيكل العظمي (X-Ray)';
+          sceneState.exploded = false;
+          sceneState.xray = true;
+          sceneState.swimming = true;
+          applyMaterials();
+        } else if (currentSlide === 5) {
+          viewportModeText.textContent = 'معاينة تعبيرات الوجه (Shape Keys)';
+          sceneState.exploded = false;
+          sceneState.xray = false;
+          sceneState.swimming = false;
+          applyMaterials();
+        } else if (currentSlide === 6) {
+          viewportModeText.textContent = 'المتطلبات مقابل الملف النهائي';
+          sceneState.exploded = false;
+          sceneState.xray = false;
+          sceneState.swimming = true;
+          applyMaterials();
+        } else if (currentSlide === 7) {
+          viewportModeText.textContent = 'البيئة والرندر';
+          sceneState.exploded = false;
+          sceneState.xray = false;
+          sceneState.swimming = true;
+          applyMaterials();
+        } else if (currentSlide === 8) {
+          viewportModeText.textContent = 'الحركة على المسار (Follow Path)';
+          sceneState.exploded = false;
+          sceneState.xray = false;
+          sceneState.swimming = true;
+          applyMaterials();
+        }
+        updateExplodeButtonUI();
+      }
+
+      btnPrev.addEventListener('click', () => goToSlide(currentSlide - 1));
+      btnNext.addEventListener('click', () => goToSlide(currentSlide + 1));
+
+      // Keyboard Arrow Navigation (RTL aware: ArrowLeft advances, ArrowRight goes back)
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') goToSlide(currentSlide + 1);
+        if (e.key === 'ArrowRight') goToSlide(currentSlide - 1);
+      });
+
+      // ==========================================
+      // 2. THREE.JS 3D ARTICULATED FISH SCENE
+      // ==========================================
+      const container = document.getElementById('fish-canvas-container');
+      const scene = new THREE.Scene();
+
+      const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 1000);
+      camera.position.set(0, 0.7, 6.2);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      // Resize renderer and camera to fill the 3D viewport container
+      function resizeCanvas() {
+        const width = container.clientWidth || 600;
+        const height = container.clientHeight || 400;
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.85);
+      scene.add(ambientLight);
+
+      const keyLight = new THREE.DirectionalLight(0x38bdf8, 1.5);
+      keyLight.position.set(5, 6, 5);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x10b981, 1.1);
+      rimLight.position.set(-5, -3, -4);
+      scene.add(rimLight);
+
+      const frontLight = new THREE.PointLight(0xffffff, 0.6, 20);
+      frontLight.position.set(0, 1, 5);
+      scene.add(frontLight);
+
+      // Materials (Skin & Accents)
+      const skinMat = new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        roughness: 0.3,
+        metalness: 0.25,
+        transparent: true,
+        opacity: 1.0
+      });
+
+      const bodyAccentMat = new THREE.MeshStandardMaterial({
+        color: 0x0284c7,
+        roughness: 0.35,
+        metalness: 0.2,
+        transparent: true,
+        opacity: 1.0
+      });
+
+      const finMat = new THREE.MeshStandardMaterial({
+        color: 0x10b981,
+        roughness: 0.35,
+        metalness: 0.15,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.92
+      });
+
+      const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.15 });
+      const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 });
+      const eyelidMat = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.4 });
+      const mouthMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.3 });
+
+      const boneMat = new THREE.MeshStandardMaterial({
+        color: 0x34d399,
+        emissive: 0x10b981,
+        emissiveIntensity: 0.9,
+        roughness: 0.2
+      });
+      const jointMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 1.0
+      });
+
+      const allSkinMaterials = [skinMat, bodyAccentMat, finMat, eyelidMat];
+
+      // Root Fish Group
+      const fishRoot = new THREE.Group();
+      scene.add(fishRoot);
+
+      // --- PARTS FOR EXPLODED VIEW & RIGGING ---
+      // Head Group
+      const headGroup = new THREE.Group();
+      fishRoot.add(headGroup);
+
+      const headGeo = new THREE.SphereGeometry(0.95, 28, 22);
+      headGeo.scale(1.18, 0.98, 0.88);
+      const headMesh = new THREE.Mesh(headGeo, skinMat);
+      headMesh.position.set(1.05, 0, 0);
+      headGroup.add(headMesh);
+
+      // Eyes Group (Separable for Exploded View)
+      const eyesGroup = new THREE.Group();
+      headGroup.add(eyesGroup);
+
+      function createEye(side) {
+        const g = new THREE.Group();
+        g.position.set(1.42, 0.25, side * 0.68);
+
+        const white = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 18), eyeWhiteMat);
+        g.add(white);
+
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), pupilMat);
+        pupil.position.set(0.14, 0, side * 0.08);
+        g.add(pupil);
+
+        // Eyelids for Blink Shape Key
+        const lidGeo = new THREE.SphereGeometry(0.24, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5);
+        const upperLid = new THREE.Mesh(lidGeo, eyelidMat);
+        upperLid.rotation.x = -Math.PI * 0.55; // open state
+        g.add(upperLid);
+
+        const lowerLid = new THREE.Mesh(lidGeo, eyelidMat);
+        lowerLid.rotation.x = Math.PI * 1.45; // open state
+        g.add(lowerLid);
+
+        return { group: g, upperLid, lowerLid, side };
+      }
+
+      const leftEye = createEye(1);
+      const rightEye = createEye(-1);
+      eyesGroup.add(leftEye.group, rightEye.group);
+
+      // Mouth (Happiness Shape Key simulation)
+      const mouthGroup = new THREE.Group();
+      mouthGroup.position.set(2.05, -0.18, 0);
+      headGroup.add(mouthGroup);
+
+      const mouthCurveGeo = new THREE.TorusGeometry(0.28, 0.055, 10, 24, Math.PI);
+      const mouthMesh = new THREE.Mesh(mouthCurveGeo, mouthMat);
+      mouthMesh.rotation.y = Math.PI / 2;
+      mouthMesh.rotation.z = Math.PI;
+      mouthGroup.add(mouthMesh);
+
+      // Body Segments (Articulated Spine)
+      const spine1Group = new THREE.Group();
+      spine1Group.position.set(0.35, 0, 0);
+      fishRoot.add(spine1Group);
+
+      const body1Geo = new THREE.SphereGeometry(0.88, 24, 18);
+      body1Geo.scale(1.15, 0.92, 0.72);
+      const body1Mesh = new THREE.Mesh(body1Geo, bodyAccentMat);
+      body1Mesh.position.set(-0.35, 0, 0);
+      spine1Group.add(body1Mesh);
+
+      // Dorsal Fin
+      const dorsalShape = new THREE.Shape();
+      dorsalShape.moveTo(0, 0);
+      dorsalShape.quadraticCurveTo(-0.4, 0.9, -1.1, 0.55);
+      dorsalShape.lineTo(-0.85, 0);
+      const dorsalGeo = new THREE.ExtrudeGeometry(dorsalShape, { depth: 0.06, bevelEnabled: false });
+      const dorsalFin = new THREE.Mesh(dorsalGeo, finMat);
+      dorsalFin.position.set(0.1, 0.7, -0.03);
+      spine1Group.add(dorsalFin);
+
+      // Spine 2
+      const spine2Group = new THREE.Group();
+      spine2Group.position.set(-0.95, 0, 0);
+      spine1Group.add(spine2Group);
+
+      const body2Geo = new THREE.SphereGeometry(0.62, 20, 16);
+      body2Geo.scale(1.1, 0.85, 0.55);
+      const body2Mesh = new THREE.Mesh(body2Geo, skinMat);
+      body2Mesh.position.set(-0.35, 0, 0);
+      spine2Group.add(body2Mesh);
+
+      // Tail Group
+      const tailGroup = new THREE.Group();
+      tailGroup.position.set(-0.85, 0, 0);
+      spine2Group.add(tailGroup);
+
+      const tailShape = new THREE.Shape();
+      tailShape.moveTo(0, 0);
+      tailShape.quadraticCurveTo(-0.6, 0.85, -1.15, 0.95);
+      tailShape.quadraticCurveTo(-0.75, 0, -1.15, -0.95);
+      tailShape.quadraticCurveTo(-0.6, -0.85, 0, 0);
+      const tailGeo = new THREE.ExtrudeGeometry(tailShape, { depth: 0.06, bevelEnabled: false });
+      const tailFin = new THREE.Mesh(tailGeo, finMat);
+      tailFin.position.set(0, 0, -0.03);
+      tailGroup.add(tailFin);
+
+      // Side Fins (Left & Right)
+      const sideFinShape = new THREE.Shape();
+      sideFinShape.moveTo(0, 0);
+      sideFinShape.quadraticCurveTo(-0.35, 0.45, -0.75, 0.25);
+      sideFinShape.quadraticCurveTo(-0.5, -0.2, 0, -0.15);
+      const sideFinGeo = new THREE.ExtrudeGeometry(sideFinShape, { depth: 0.04, bevelEnabled: false });
+
+      const leftFinGroup = new THREE.Group();
+      leftFinGroup.position.set(0.35, -0.25, 0.62);
+      const leftFinMesh = new THREE.Mesh(sideFinGeo, finMat);
+      leftFinMesh.rotation.x = 0.4;
+      leftFinMesh.rotation.y = -0.35;
+      leftFinGroup.add(leftFinMesh);
+      fishRoot.add(leftFinGroup);
+
+      const rightFinGroup = new THREE.Group();
+      rightFinGroup.position.set(0.35, -0.25, -0.62);
+      const rightFinMesh = new THREE.Mesh(sideFinGeo, finMat);
+      rightFinMesh.rotation.x = -0.4;
+      rightFinMesh.rotation.y = 0.35;
+      rightFinGroup.add(rightFinMesh);
+      fishRoot.add(rightFinGroup);
+
+      // --- 8-BONE ARMATURE (Placeholder X-Ray Skeleton Inside) ---
+      const skeletonGroup = new THREE.Group();
+      fishRoot.add(skeletonGroup);
+
+      const boneDescriptions = [
+        { name: '1. Root / Head', desc: 'تتحكم في الرأس وتقود الحركة الأساسية للسمكة.' },
+        { name: '2. Spine 1', desc: 'بداية العمود الفقري؛ مسؤولة عن انسيابية انثناء مقدمة الجسم.' },
+        { name: '3. Spine 2', desc: 'وسط العمود الفقري؛ تنقل موجة السباحة عبر منتصف الجسم.' },
+        { name: '4. Spine 3', desc: 'نهاية العمود الفقري؛ تربط حركة الجسم بدفع الذيل.' },
+        { name: '5. Tail Base', desc: 'قاعدة الذيل؛ تعطي الدفع الأساسي للذيل أثناء السباحة.' },
+        { name: '6. Tail Tip', desc: 'طرف الذيل؛ تضيف مرونة ونهاية طبيعية لموجة الدفع.' },
+        { name: '7. Left Fin', desc: 'الزعنفة اليسرى؛ مسؤولة عن توازن السمكة وتوجيهها لليمين/اليسار.' },
+        { name: '8. Right Fin', desc: 'الزعنفة اليمنى؛ تعمل مع اليسرى لتوازن السمكة وتثبيت اتجاهها.' }
+      ];
+      const boneEntries = [];
+
+      function addBone(parent, start, end) {
+        const dir = new THREE.Vector3().subVectors(end, start);
+        const len = dir.length();
+        const boneGeo = new THREE.ConeGeometry(0.08, len, 4);
+        boneGeo.translate(0, len / 2, 0);
+        boneGeo.rotateX(Math.PI / 2);
+
+        const bMat = boneMat.clone();
+        bMat.transparent = true;
+        bMat.opacity = 1.0;
+
+        const jMat = jointMat.clone();
+        jMat.transparent = true;
+        jMat.opacity = 1.0;
+
+        const boneMesh = new THREE.Mesh(boneGeo, bMat);
+        boneMesh.position.copy(start);
+        boneMesh.lookAt(end);
+
+        const jointMesh = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), jMat);
+        jointMesh.position.copy(start);
+
+        parent.add(boneMesh);
+        parent.add(jointMesh);
+        boneEntries.push({ boneMesh, jointMesh, bMat, jMat });
+        return boneMesh;
+      }
+
+      // 8 clearly visible placeholder bones (no duplicates)
+      addBone(skeletonGroup, new THREE.Vector3(1.5, 0, 0), new THREE.Vector3(0.5, 0, 0));    // Bone 1: Head
+      addBone(skeletonGroup, new THREE.Vector3(0.5, 0, 0), new THREE.Vector3(-0.1, 0, 0));   // Bone 2: Spine 1
+      addBone(skeletonGroup, new THREE.Vector3(-0.1, 0, 0), new THREE.Vector3(-0.65, 0, 0)); // Bone 3: Spine 2
+      addBone(skeletonGroup, new THREE.Vector3(-0.65, 0, 0), new THREE.Vector3(-1.15, 0, 0));// Bone 4: Spine 3
+      addBone(skeletonGroup, new THREE.Vector3(-1.15, 0, 0), new THREE.Vector3(-1.6, 0, 0)); // Bone 5: Tail Base
+      addBone(skeletonGroup, new THREE.Vector3(-1.6, 0, 0), new THREE.Vector3(-2.3, 0, 0));  // Bone 6: Tail Tip
+      addBone(skeletonGroup, new THREE.Vector3(0.35, -0.2, 0.25), new THREE.Vector3(-0.1, -0.3, 0.85));  // Bone 7: Left Fin
+      addBone(skeletonGroup, new THREE.Vector3(0.35, -0.2, -0.25), new THREE.Vector3(-0.1, -0.3, -0.85));// Bone 8: Right Fin
+
+      function updateBoneHighlights() {
+        const sel = sceneState.selectedBoneIndex;
+        boneEntries.forEach((entry, idx) => {
+          if (sel === null) {
+            entry.bMat.color.setHex(0x34d399);
+            entry.bMat.emissive.setHex(0x10b981);
+            entry.bMat.emissiveIntensity = 0.9;
+            entry.bMat.opacity = 1.0;
+            entry.jMat.color.setHex(0x38bdf8);
+            entry.jMat.emissive.setHex(0x38bdf8);
+            entry.jMat.emissiveIntensity = 1.0;
+            entry.jMat.opacity = 1.0;
+            entry.boneMesh.scale.set(1, 1, 1);
+            entry.jointMesh.scale.set(1, 1, 1);
+          } else if (idx === sel) {
+            entry.bMat.color.setHex(0xf59e0b);
+            entry.bMat.emissive.setHex(0xf59e0b);
+            entry.bMat.emissiveIntensity = 2.0;
+            entry.bMat.opacity = 1.0;
+            entry.jMat.color.setHex(0xfef08a);
+            entry.jMat.emissive.setHex(0xf59e0b);
+            entry.jMat.emissiveIntensity = 2.0;
+            entry.jMat.opacity = 1.0;
+            entry.boneMesh.scale.set(1.38, 1.38, 1.0);
+            entry.jointMesh.scale.set(1.35, 1.35, 1.35);
+          } else {
+            entry.bMat.color.setHex(0x334155);
+            entry.bMat.emissive.setHex(0x0f766e);
+            entry.bMat.emissiveIntensity = 0.25;
+            entry.bMat.opacity = 0.32;
+            entry.jMat.color.setHex(0x475569);
+            entry.jMat.emissive.setHex(0x0284c7);
+            entry.jMat.emissiveIntensity = 0.2;
+            entry.jMat.opacity = 0.32;
+            entry.boneMesh.scale.set(0.92, 0.92, 1.0);
+            entry.jointMesh.scale.set(0.85, 0.85, 0.85);
+          }
+        });
+      }
+
+      // Underwater Floating Particles
+      const particleCount = 70;
+      const pGeo = new THREE.BufferGeometry();
+      const pPositions = new Float32Array(particleCount * 3);
+      for (let i = 0; i < particleCount * 3; i += 3) {
+        pPositions[i] = (Math.random() - 0.5) * 10;
+        pPositions[i + 1] = (Math.random() - 0.5) * 6;
+        pPositions[i + 2] = (Math.random() - 0.5) * 6;
+      }
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+      const pMat = new THREE.PointsMaterial({
+        color: 0x38bdf8,
+        size: 0.06,
+        transparent: true,
+        opacity: 0.55
+      });
+      const particles = new THREE.Points(pGeo, pMat);
+      scene.add(particles);
+
+      function applyMaterials() {
+        const opacity = sceneState.xray ? 0.42 : 1.0;
+        allSkinMaterials.forEach((m) => {
+          m.opacity = opacity;
+          m.depthWrite = !sceneState.xray;
+        });
+        if (customModelGroup) {
+          customModelGroup.traverse((child) => {
+            if (child.isMesh && child.material) {
+              const mats = Array.isArray(child.material) ? child.material : [child.material];
+              mats.forEach((mat) => {
+                mat.transparent = true;
+                mat.opacity = opacity;
+                mat.depthWrite = !sceneState.xray;
+              });
+            }
+          });
+          if (customSkeletonGroup) {
+            skeletonGroup.visible = false;
+            customSkeletonGroup.visible = sceneState.xray;
+          } else {
+            skeletonGroup.visible = sceneState.xray;
+          }
+        } else {
+          skeletonGroup.visible = sceneState.xray;
+        }
+      }
+
+      // ==========================================
+      // 2.5 CUSTOM BLENDER .GLB / .GLTF LOADER
+      // ==========================================
+      const gltfLoader = new THREE.GLTFLoader();
+      const glbInput = document.getElementById('glb-file-input');
+      const btnLoadGlb = document.getElementById('btn-load-glb');
+
+      function handleLoadedFish(gltf) {
+        {
+            if (customModelGroup) {
+              fishRoot.remove(customModelGroup);
+            }
+            if (customSkeletonGroup) {
+              fishRoot.remove(customSkeletonGroup);
+              customSkeletonGroup = null;
+            }
+            customParts = [];
+            customMorphMeshes = [];
+            customBones = [];
+            customBoneOrigPos = [];
+            customBoneVisuals = [];
+
+            const rawModel = gltf.scene;
+            const wrapper = new THREE.Group();
+            wrapper.add(rawModel);
+
+            rawModel.updateMatrixWorld(true);
+            const box = new THREE.Box3();
+            rawModel.traverse((child) => {
+              if (child.isMesh && child.geometry) {
+                child.geometry.computeBoundingBox();
+                if (child.geometry.boundingBox) {
+                  const childBox = child.geometry.boundingBox.clone();
+                  childBox.applyMatrix4(child.matrixWorld);
+                  box.union(childBox);
+                }
+              }
+            });
+
+            if (box.isEmpty()) {
+              box.setFromObject(rawModel);
+            }
+
+            const size = box.getSize(new THREE.Vector3());
+            const center = box.getCenter(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z) || 1;
+            const scale = 2.4 / maxDim;
+
+            rawModel.scale.setScalar(scale);
+            rawModel.updateMatrixWorld(true);
+
+            // Plain model rotation: the model node is rotated directly, no shifting.
+            customExplodeDist = 0.65 / (scale || 1);
+
+            const seenBoneUUIDs = new Set();
+            rawModel.traverse((child) => {
+              if (child.isBone && !seenBoneUUIDs.has(child.uuid) && child.name !== 'neutral_bone') {
+                seenBoneUUIDs.add(child.uuid);
+                customBones.push(child);
+              }
+              if (child.isSkinnedMesh && child.skeleton && child.skeleton.bones) {
+                child.skeleton.bones.forEach((b) => {
+                  if (!seenBoneUUIDs.has(b.uuid) && b.name !== 'neutral_bone') {
+                    seenBoneUUIDs.add(b.uuid);
+                    customBones.push(b);
+                  }
+                });
+              }
+              if (child.isMesh && !(child.name || '').startsWith('EXP_')) {
+                const origPos = child.position.clone();
+                const worldPos = new THREE.Vector3();
+                child.getWorldPosition(worldPos);
+                const dir = worldPos.clone().sub(new THREE.Vector3(0, 0, 0));
+                if (dir.lengthSq() < 0.0001) {
+                  dir.set((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2);
+                }
+                dir.normalize();
+                customParts.push({ mesh: child, origPos, dir, isSkinned: !!child.isSkinnedMesh });
+
+                if (child.morphTargetDictionary && child.morphTargetInfluences) {
+                  customMorphMeshes.push(child);
+                }
+              }
+            });
+
+            // ---- Exploded view: real meshes (static copies exported from Blender) ----
+            explodeGroup = null;
+            explodeParts = [];
+            const expMeshes = [];
+            (function collectExp(node) {
+              if ((node.name || '').startsWith('EXP_')) { expMeshes.push(node); return; }
+              (node.children || []).forEach(collectExp);
+            })(rawModel);
+            if (expMeshes.length > 0) {
+              explodeGroup = new THREE.Group();
+              explodeGroup.name = 'ExplodeGroup';
+              rawModel.add(explodeGroup);
+              rawModel.updateMatrixWorld(true);
+
+              expMeshes.forEach((m) => {
+                explodeGroup.attach(m);
+                m.visible = false;
+              });
+              explodeGroup.updateMatrixWorld(true);
+
+              // Measure every part in the explode group's own space, so each one
+              // simply slides outward from the middle of the assembled fish.
+              const invGroup = new THREE.Matrix4().copy(explodeGroup.matrixWorld).invert();
+              const partCentre = new Map();
+              const allBox = new THREE.Box3();
+              expMeshes.forEach((m) => {
+                const b = new THREE.Box3().setFromObject(m).applyMatrix4(invGroup);
+                partCentre.set(m, b.getCenter(new THREE.Vector3()));
+                allBox.union(b);
+              });
+              const wholeCenter = allBox.getCenter(new THREE.Vector3());
+              const wholeSize = allBox.getSize(new THREE.Vector3());
+              const spread = Math.max(wholeSize.x, wholeSize.y, wholeSize.z) * 0.22;
+
+              expMeshes.forEach((m) => {
+                const c = partCentre.get(m);
+                const dir = c.clone().sub(wholeCenter);
+                if (dir.lengthSq() < 1e-8) dir.set(0, 1, 0);
+                dir.normalize();
+                explodeParts.push({ mesh: m, orig: m.position.clone(), dir, dist: spread });
+              });
+              explodeGroup.visible = false;
+            }
+
+            // Build the procedural swimming rig from the real bone names
+            swimRig = [];
+            SWIM_BONES.forEach((cfg) => {
+              const bone = customBones.find((b) => b.name === cfg.name);
+              if (bone) {
+                swimRig.push({
+                  bone,
+                  base: bone.quaternion.clone(),
+                  axis: SWIM_AXIS,
+                  amp: cfg.amp,
+                  freq: cfg.freq,
+                  phase: cfg.phase
+                });
+              }
+            });
+
+            // Save original local positions & outward explosion direction for each bone
+            customBones.forEach((bone) => {
+              const origPos = bone.position.clone();
+              const worldPos = new THREE.Vector3();
+              bone.getWorldPosition(worldPos);
+              const dir = worldPos.clone().normalize();
+              if (dir.lengthSq() < 0.001) dir.set(0, 0.5, 0);
+              customBoneOrigPos.push({ bone, origPos, dir });
+            });
+
+            // Build Blender-style Octahedral 3D bones in world space inside customSkeletonGroup
+            if (customBones.length > 0) {
+              customSkeletonGroup = new THREE.Group();
+              customSkeletonGroup.visible = sceneState.xray;
+              fishRoot.add(customSkeletonGroup);
+
+              const boneGeomBase = new THREE.CylinderGeometry(0.3, 1, 1, 4);
+              boneGeomBase.translate(0, 0.5, 0);
+              boneGeomBase.rotateX(Math.PI / 2);
+
+              const jointGeomBase = new THREE.SphereGeometry(0.055, 10, 10);
+
+              customBones.forEach((bone) => {
+                const bMat = new THREE.MeshStandardMaterial({
+                  color: 0x34d399,
+                  emissive: 0x10b981,
+                  emissiveIntensity: 0.75,
+                  roughness: 0.25,
+                  transparent: true,
+                  opacity: 0.92,
+                  depthTest: false
+                });
+                const jMat = new THREE.MeshBasicMaterial({
+                  color: 0x38bdf8,
+                  transparent: true,
+                  opacity: 0.95,
+                  depthTest: false
+                });
+
+                const coneMesh = new THREE.Mesh(boneGeomBase, bMat);
+                coneMesh.renderOrder = 998;
+                const jointMesh = new THREE.Mesh(jointGeomBase, jMat);
+                jointMesh.renderOrder = 999;
+
+                customSkeletonGroup.add(coneMesh);
+                customSkeletonGroup.add(jointMesh);
+                customBoneVisuals.push({ bone, coneMesh, jointMesh, bMat, jMat });
+              });
+
+              // Populate Slide 4 buttons with real bone names from the .glb file
+              const grid = document.getElementById('bone-buttons-grid');
+              if (grid) {
+                if (!originalBoneButtonsHTML) originalBoneButtonsHTML = grid.innerHTML;
+                grid.innerHTML = '';
+                // A short demo list keeps the slide calm; every bone is still drawn in 3D.
+                const DEMO_BONES = ['Head_1', 'UpperJaw', 'LowerJaw_01', 'Lure_Bulb_1', 'Body_1',
+                  'PectoralFin_L_01', 'PectoralFin_R_01', 'PelvicFin_L_01', 'PelvicFin_R_01',
+                  'Tail_01', 'Tail_02', 'IK_Tail'];
+                const demoIndexes = [];
+                DEMO_BONES.forEach((name) => {
+                  const i = customBones.findIndex((b) => b.name === name);
+                  if (i >= 0) demoIndexes.push(i);
+                });
+                demoIndexes.forEach((boneIdx, k) => {
+                  const bone = customBones[boneIdx];
+                  const btn = document.createElement('button');
+                  btn.type = 'button';
+                  btn.setAttribute('data-bone', String(boneIdx));
+                  btn.setAttribute('data-bone-name', bone.name || '');
+                  btn.className = 'bone-btn min-h-[38px] shrink-0 px-2.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-emerald-500/30 text-emerald-300 transition active:scale-95 cursor-pointer text-[11px] leading-tight break-words';
+                  btn.title = bone.name || `Bone ${boneIdx + 1}`;
+                  btn.textContent = `${k + 1}. ${bone.name || 'Bone'}`;
+                  btn.addEventListener('click', () => selectBoneByName(bone.name));
+                  grid.appendChild(btn);
+                });
+                boneButtons = Array.from(grid.querySelectorAll('.bone-btn'));
+                selectBone(null);
+              }
+            }
+
+            // Show manual scale slider
+            const scaleBar = document.getElementById('custom-scale-bar');
+            const scaleSlider = document.getElementById('slider-model-scale');
+            const scaleVal = document.getElementById('model-scale-val');
+            if (scaleBar && scaleSlider && scaleVal) {
+              scaleBar.classList.remove('hidden');
+              scaleSlider.value = Math.min(5, Math.max(0.005, scale)).toFixed(3);
+              scaleVal.textContent = Number(scaleSlider.value).toFixed(3);
+              scaleSlider.oninput = (ev) => {
+                const s = parseFloat(ev.target.value);
+                rawModel.scale.setScalar(s);
+                rawModel.position.set(-center.x * s, -center.y * s, -center.z * s);
+                scaleVal.textContent = s.toFixed(3);
+              };
+            }
+
+            camera.position.set(0, 0.35, 6.6);
+            targetRotY = -0.55;
+            targetRotX = 0.1;
+
+            [headGroup, spine1Group, leftFinGroup, rightFinGroup].forEach((grp) => {
+              grp.visible = false;
+            });
+
+            customModelGroup = wrapper;
+            fishRoot.add(customModelGroup);
+
+            if (gltf.animations && gltf.animations.length > 0) {
+              customMixer = new THREE.AnimationMixer(rawModel);
+              gltf.animations.forEach((clip) => {
+                customMixer.clipAction(clip).play();
+              });
+            } else {
+              customMixer = null;
+            }
+
+            applyMaterials();
+            if (typeof applyShapeKeys === 'function') applyShapeKeys();
+            window.__fishLoaded = true;
+            window.__fishInfo = {
+              bones: customBones.length,
+              morphMeshes: customMorphMeshes.length,
+              morphNames: customMorphMeshes.map((m) => Object.keys(m.morphTargetDictionary || {})),
+              explodeParts: explodeParts.length,
+              partNames: explodeParts.map((p) => p.mesh.name)
+            };
+            // Resolve each morph index once, here, where the target names are known.
+            // The slider handlers then write by explicit index, so a missing or empty
+            // name dictionary later cannot silently turn the write into a no-op.
+            window.__morphBindings = [];
+            customMorphMeshes.forEach((m) => {
+              const d = m.morphTargetDictionary || {};
+              const keys = Object.keys(d);
+              const find = (needle) => {
+                let idx = -1;
+                keys.forEach((k) => {
+                  if (idx < 0 && k.toLowerCase().indexOf(needle) >= 0) idx = d[k];
+                });
+                return idx;
+              };
+              let blink = find('blink');
+              let happy = find('happy');
+              let mouth = find('mouth');
+              // Fill any unresolved slot from the glTF target order, which the
+              // exporter wrote as Blink, Happiness, OpenMouth on the head and
+              // Blink on the eyes. The name dictionary is not reliable at load.
+              const n = (m.geometry && m.geometry.morphAttributes && m.geometry.morphAttributes.position)
+                ? m.geometry.morphAttributes.position.length : 0;
+              if (n >= 3) {
+                if (blink < 0) blink = 0;
+                if (happy < 0) happy = 1;
+                if (mouth < 0) mouth = 2;
+              } else if (n === 1 && blink < 0) {
+                blink = 0;
+              }
+              window.__morphBindings.push({ mesh: m, blink, happy, mouth });
+            });
+
+            window.__fishDebug = {
+              meshes: customMorphMeshes,
+              bones: customBones,
+              parts: explodeParts,
+              explodeState() { return { progress: sceneState.explodeProgress, exploded: sceneState.exploded }; },
+              setView(z, yaw, pitch) {
+                camera.position.z = z;
+                targetRotY = yaw;
+                if (typeof pitch === 'number') targetRotX = pitch;
+              }
+            };
+        }
+      }
+
+      function loadCustomFishModel(url) {
+        gltfLoader.load(url, handleLoadedFish, undefined, (err) => {
+          console.error('Error loading GLB model:', err);
+        });
+      }
+
+      // Load the fish that is embedded in the page as base64.
+      // This avoids any fetch/XHR, which browsers block on file:// URLs.
+      function loadEmbeddedFishModel() {
+        const b64 = window.FISH_GLB_BASE64;
+        if (!b64) {
+          console.error('Embedded fish model not found (assets/model/fish.glb.js).');
+          return;
+        }
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+        gltfLoader.parse(bytes.buffer, '', handleLoadedFish, (err) => {
+          console.error('Error parsing embedded GLB:', err);
+        });
+      }
+
+      if (btnLoadGlb && glbInput) {
+        btnLoadGlb.addEventListener('click', () => glbInput.click());
+        glbInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const objectUrl = URL.createObjectURL(file);
+          loadCustomFishModel(objectUrl);
+        });
+      }
+
+      if (CUSTOM_MODEL_URL) {
+        loadCustomFishModel(CUSTOM_MODEL_URL);
+      } else {
+        loadEmbeddedFishModel();
+      }
+
+      // ==========================================
+      // 3. INTERACTIVE CONTROLS & ORBIT DRAG
+      // ==========================================
+      let targetRotY = -0.35;
+      let targetRotX = 0.15;
+      let isDragging = false;
+      let prevX = 0;
+      let prevY = 0;
+
+      function onPointerDown(e) {
+        isDragging = true;
+        prevX = e.clientX || (e.touches && e.touches[0].clientX) || 0;
+        prevY = e.clientY || (e.touches && e.touches[0].clientY) || 0;
+      }
+
+      function onPointerMove(e) {
+        if (!isDragging) return;
+        const x = e.clientX || (e.touches && e.touches[0].clientX) || 0;
+        const y = e.clientY || (e.touches && e.touches[0].clientY) || 0;
+        targetRotY += (x - prevX) * 0.01;
+        targetRotX = Math.max(-0.9, Math.min(0.9, targetRotX + (y - prevY) * 0.008));
+        prevX = x;
+        prevY = y;
+      }
+
+      function onPointerUp() {
+        isDragging = false;
+      }
+
+      container.addEventListener('mousedown', onPointerDown);
+      window.addEventListener('mousemove', onPointerMove);
+      window.addEventListener('mouseup', onPointerUp);
+
+      container.addEventListener('touchstart', onPointerDown, { passive: true });
+      window.addEventListener('touchmove', onPointerMove, { passive: true });
+      window.addEventListener('touchend', onPointerUp);
+
+      container.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camera.position.z = Math.max(1.5, Math.min(150, camera.position.z + e.deltaY * 0.02));
+      }, { passive: false });
+
+      // Camera buttons were removed from the presentation build; wheel and drag still work.
+
+      // Slide 3: Exploded View Button
+      const btnExplode = document.getElementById('btn-explode-toggle');
+      const explodeLabel = document.getElementById('explode-btn-label');
+      function updateExplodeButtonUI() {
+        if (!explodeLabel) return;
+        explodeLabel.textContent = sceneState.exploded
+          ? 'تجميع الأجزاء (Assembled View)'
+          : 'تفكيك الأجزاء (Exploded View)';
+      }
+      if (btnExplode) {
+        btnExplode.addEventListener('click', () => {
+          sceneState.exploded = !sceneState.exploded;
+          updateExplodeButtonUI();
+        });
+      }
+
+      // Slide 4: X-Ray & Swim Toggle Buttons
+      const btnXray = document.getElementById('btn-xray-toggle');
+      if (btnXray) {
+        btnXray.addEventListener('click', () => {
+          sceneState.xray = !sceneState.xray;
+          applyMaterials();
+        });
+      }
+      const btnSwim = document.getElementById('btn-swim-toggle');
+      if (btnSwim) {
+        btnSwim.addEventListener('click', () => {
+          sceneState.swimming = !sceneState.swimming;
+        });
+      }
+
+      // Slide 4: Interactive Bone Selection Buttons
+      let boneButtons = Array.from(document.querySelectorAll('.bone-btn'));
+      const boneInfoText = document.getElementById('bone-info-text');
+      const btnClearBone = document.getElementById('btn-clear-bone');
+
+      function updateCustomBoneVisualStyles() {
+        const sel = sceneState.selectedBoneIndex;
+        const chain = sceneState.selectedBoneChain || null;
+        customBoneVisuals.forEach((v, idx) => {
+          const inChain = sel !== null && chain !== null && chain.has(idx);
+          if (sel === null) {
+            v.bMat.color.setHex(0x34d399);
+            v.bMat.emissive.setHex(0x10b981);
+            v.bMat.emissiveIntensity = 0.75;
+            v.bMat.opacity = 0.85;
+            v.jMat.color.setHex(0x38bdf8);
+            v.jMat.opacity = 0.9;
+            v.jointMesh.scale.set(1, 1, 1);
+          } else if (inChain) {
+            v.bMat.color.setHex(0xf59e0b);
+            v.bMat.emissive.setHex(0xf59e0b);
+            v.bMat.emissiveIntensity = idx === sel ? 2.2 : 1.6;
+            v.bMat.opacity = 1.0;
+            v.jMat.color.setHex(0xfef08a);
+            v.jMat.opacity = 1.0;
+            const js = idx === sel ? 1.9 : 1.4;
+            v.jointMesh.scale.set(js, js, js);
+          } else {
+            v.bMat.color.setHex(0x334155);
+            v.bMat.emissive.setHex(0x0f172a);
+            v.bMat.emissiveIntensity = 0.1;
+            v.bMat.opacity = 0.22;
+            v.jMat.color.setHex(0x475569);
+            v.jMat.opacity = 0.22;
+            v.jointMesh.scale.set(0.75, 0.75, 0.75);
+          }
+        });
+      }
+
+      function boneIndexByName(name) {
+        if (!name) return -1;
+        for (let i = 0; i < customBones.length; i++) {
+          if (customBones[i] && customBones[i].name === name) return i;
+        }
+        return -1;
+      }
+
+      function boneChainIndexes(rootIndex) {
+        const set = new Set();
+        if (rootIndex === null || rootIndex < 0 || !customBones[rootIndex]) return set;
+        set.add(rootIndex);
+        const stack = [customBones[rootIndex]];
+        while (stack.length) {
+          const b = stack.pop();
+          (b.children || []).forEach((c) => {
+            if (!c.isBone) return;
+            const i = customBones.indexOf(c);
+            if (i >= 0 && !set.has(i)) { set.add(i); stack.push(c); }
+          });
+        }
+        return set;
+      }
+
+      function selectBoneByName(name) {
+        selectBone(boneIndexByName(name));
+      }
+
+      function selectBone(index) {
+        if (index === null || index < 0 || sceneState.selectedBoneIndex === index) {
+          sceneState.selectedBoneIndex = null;
+          sceneState.selectedBoneChain = null;
+          boneButtons.forEach((b) => b.classList.remove('active'));
+          boneInfoText.textContent = 'اختر أي عظمة من الأزرار بالأعلى لعرض دورها وتلوينها في الهيكل العظمي ثلاثي الأبعاد.';
+        } else {
+          sceneState.selectedBoneIndex = index;
+          sceneState.selectedBoneChain = boneChainIndexes(index);
+          sceneState.xray = true;
+          applyMaterials();
+          const selName = customBones[index] ? customBones[index].name : null;
+          boneButtons.forEach((b) => b.classList.toggle('active', b.getAttribute('data-bone-name') === selName));
+          if (customBones.length > 0 && customBones[index]) {
+            const bName = customBones[index].name || `Bone ${index + 1}`;
+            boneInfoText.innerHTML = `<strong class="text-amber-300">${bName}:</strong> تم تحديد العظمة وإبرازها باللون الأصفر الذهبي داخل مجسم السمكة.`;
+          } else {
+            const info = boneDescriptions[index];
+            boneInfoText.innerHTML = `<strong class="text-amber-300">${info.name}:</strong> ${info.desc}`;
+          }
+        }
+        updateBoneHighlights();
+        updateCustomBoneVisualStyles();
+      }
+
+      boneButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.getAttribute('data-bone'), 10);
+          selectBone(idx);
+        });
+      });
+
+      btnClearBone.addEventListener('click', () => selectBone(null));
+
+      // Slide 5: Blink & Happiness Shape Key Sliders
+      // Shape keys: write straight onto the live meshes whenever a slider moves.
+      // Nothing in the frame loop touches these values, so what the slider shows is
+      // what the model shows.
+      function applyShapeKeys() {
+        const read = (id) => {
+          const el = document.getElementById(id);
+          const v = el ? parseFloat(el.value) : NaN;
+          return Number.isFinite(v) ? v : 0;
+        };
+        const bv = read('slider-blink');
+        const hv = read('slider-happy');
+        const mv = read('slider-mouth');
+        const binds = window.__morphBindings || [];
+        binds.forEach((bind) => {
+          const o = bind.mesh;
+          if (!o || !o.morphTargetInfluences) return;
+          if (bind.blink >= 0) o.morphTargetInfluences[bind.blink] = bv;
+          if (bind.happy >= 0) o.morphTargetInfluences[bind.happy] = hv;
+          if (bind.mouth >= 0) o.morphTargetInfluences[bind.mouth] = mv;
+        });
+      }
+      window.__applyShapeKeys = applyShapeKeys;
+      window.__liveMorphMeshes = () => {
+        const out = [];
+        if (customModelGroup) customModelGroup.traverse((o) => { if (o.morphTargetDictionary) out.push(o); });
+        return out;
+      };
+
+      const sliderBlink = document.getElementById('slider-blink');
+      const blinkValEl = document.getElementById('blink-value');
+      if (sliderBlink && blinkValEl) {
+        sliderBlink.addEventListener('input', (e) => {
+          sceneState.blinkValue = parseFloat(e.target.value);
+          blinkValEl.textContent = sceneState.blinkValue.toFixed(2);
+          applyShapeKeys();
+        });
+      }
+
+      const sliderHappy = document.getElementById('slider-happy');
+      const happyValEl = document.getElementById('happy-value');
+      if (sliderHappy && happyValEl) {
+        sliderHappy.addEventListener('input', (e) => {
+          sceneState.happyValue = parseFloat(e.target.value);
+          happyValEl.textContent = sceneState.happyValue.toFixed(2);
+          applyShapeKeys();
+        });
+      }
+
+      const sliderMouth = document.getElementById('slider-mouth');
+      const mouthValEl = document.getElementById('mouth-value');
+      if (sliderMouth && mouthValEl) {
+        sliderMouth.addEventListener('input', (e) => {
+          sceneState.mouthValue = parseFloat(e.target.value);
+          mouthValEl.textContent = sceneState.mouthValue.toFixed(2);
+          applyShapeKeys();
+        });
+      }
+
+      // ==========================================
+      // 4. ANIMATION LOOP
+      // ==========================================
+      const clock = new THREE.Clock();
+      const tmpStart = new THREE.Vector3();
+      const tmpEnd = new THREE.Vector3();
+
+      function updateCustomOctahedralBones() {
+        if (!customSkeletonGroup || !customSkeletonGroup.visible) return;
+        fishRoot.updateMatrixWorld(true);
+        customBoneVisuals.forEach((v, idx) => {
+          const isSelected = sceneState.selectedBoneIndex === idx;
+          v.bone.getWorldPosition(tmpStart);
+          fishRoot.worldToLocal(tmpStart);
+          v.jointMesh.position.copy(tmpStart);
+
+          // Find first child bone to aim the Blender-style octahedral cone
+          const childBone = v.bone.children && v.bone.children.find((c) => c.isBone);
+          if (childBone) {
+            childBone.getWorldPosition(tmpEnd);
+            fishRoot.worldToLocal(tmpEnd);
+            const len = tmpStart.distanceTo(tmpEnd);
+            if (len > 0.01) {
+              v.coneMesh.visible = true;
+              v.coneMesh.position.copy(tmpStart);
+              const thickness = isSelected ? Math.min(0.075, len * 0.13) : Math.min(0.045, len * 0.09);
+              v.coneMesh.scale.set(thickness, thickness, len);
+              v.coneMesh.lookAt(fishRoot.localToWorld(tmpEnd.clone()));
+            } else {
+              v.coneMesh.visible = false;
+            }
+          } else {
+            // Leaf / IK bone: draw a small Blender-style pyramid along the bone's forward axis
+            const fallbackDir = new THREE.Vector3(0, 0.25, 0);
+            fallbackDir.applyQuaternion(v.bone.getWorldQuaternion(new THREE.Quaternion()));
+            const worldStart = v.bone.getWorldPosition(new THREE.Vector3());
+            const worldEnd = worldStart.clone().add(fallbackDir);
+
+            v.coneMesh.visible = true;
+            v.coneMesh.position.copy(tmpStart);
+            const thickness = isSelected ? 0.055 : 0.032;
+            v.coneMesh.scale.set(thickness, thickness, 0.22);
+            v.coneMesh.lookAt(worldEnd);
+          }
+        });
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const delta = clock.getDelta();
+        const t = clock.elapsedTime;
+
+        if (customMixer && sceneState.swimming) {
+          customMixer.update(delta);
+        }
+
+        // Procedural swimming on the real rig (the .blend has no baked animation)
+        if (swimRig.length > 0) {
+          swimRig.forEach((entry) => {
+            const angle = sceneState.swimming ? Math.sin(t * entry.freq + entry.phase) * entry.amp : 0;
+            entry.bone.quaternion.copy(entry.base).multiply(tmpQuat.setFromAxisAngle(entry.axis, angle));
+          });
+        }
+
+        // Gentle auto rotation when not dragging
+        if (!isDragging && currentSlide === 1) {
+          targetRotY += 0.004;
+        }
+        fishRoot.rotation.y += (targetRotY - fishRoot.rotation.y) * 0.08;
+        fishRoot.rotation.x += (targetRotX - fishRoot.rotation.x) * 0.08;
+
+        // Smooth Exploded View progress (0 = assembled, 1 = exploded)
+        const targetExplode = sceneState.exploded ? 1 : 0;
+        sceneState.explodeProgress += (targetExplode - sceneState.explodeProgress) * 0.08;
+        const ex = sceneState.explodeProgress;
+
+        // Exploded View for placeholder fish parts
+        headGroup.position.x = ex * 0.85;
+        eyesGroup.position.x = ex * 0.45;
+        eyesGroup.position.y = ex * 0.35;
+        spine1Group.position.x = 0.35 - ex * 0.25;
+        leftFinGroup.position.z = 0.62 + ex * 0.85;
+        rightFinGroup.position.z = -0.62 - ex * 0.85;
+
+        // Exploded View for custom GLB meshes (non-skinned) & bones (skinned rigs)
+        if (customParts.length > 0) {
+          customParts.forEach((p) => {
+            if (!p.isSkinned) {
+              p.mesh.position.set(
+                p.origPos.x + p.dir.x * ex * customExplodeDist,
+                p.origPos.y + p.dir.y * ex * customExplodeDist,
+                p.origPos.z + p.dir.z * ex * customExplodeDist
+              );
+            }
+          });
+        }
+
+        // Real-model exploded view: the rigged fish steps aside the moment the
+        // static parts appear, so no part is ever on screen twice. Each part only
+        // translates outward; nothing rotates, flips or scales.
+        if (explodeParts.length > 0) {
+          const showParts = ex > 0.005;
+          if (explodeGroup) explodeGroup.visible = showParts;
+          explodeParts.forEach((p) => {
+            p.mesh.visible = showParts;
+            p.mesh.position.copy(p.orig).addScaledVector(p.dir, ex * p.dist);
+          });
+          customParts.forEach((p) => { if (p.mesh.isSkinnedMesh) p.mesh.visible = !showParts; });
+        }
+
+        if (customBoneOrigPos.length > 0 && !sceneState.swimming) {
+          const boneDist = ex * (customExplodeDist * 0.45);
+          customBoneOrigPos.forEach((item) => {
+            item.bone.position.set(
+              item.origPos.x + item.dir.x * boneDist,
+              item.origPos.y + item.dir.y * boneDist,
+              item.origPos.z + item.dir.z * boneDist
+            );
+          });
+        }
+
+        // Swimming Wave Motion
+        if (sceneState.swimming) {
+          spine1Group.rotation.y = Math.sin(t * 4.2) * 0.16;
+          spine2Group.rotation.y = Math.sin(t * 4.2 - 0.9) * 0.24;
+          tailGroup.rotation.y = Math.sin(t * 4.2 - 1.8) * 0.38;
+          leftFinGroup.rotation.z = Math.sin(t * 4.2) * 0.25;
+          rightFinGroup.rotation.z = -Math.sin(t * 4.2) * 0.25;
+          fishRoot.position.y = Math.sin(t * 2.0) * 0.12;
+        } else {
+          spine1Group.rotation.y *= 0.9;
+          spine2Group.rotation.y *= 0.9;
+          tailGroup.rotation.y *= 0.9;
+          fishRoot.position.y *= 0.9;
+        }
+
+        // Apply Blink Shape Key
+        const b = sceneState.blinkValue;
+        const upperOpen = -Math.PI * 0.55;
+        const upperClosed = -0.02;
+        const lowerOpen = Math.PI * 1.45;
+        const lowerClosed = Math.PI * 0.98;
+        leftEye.upperLid.rotation.x = upperOpen + (upperClosed - upperOpen) * b;
+        leftEye.lowerLid.rotation.x = lowerOpen + (lowerClosed - lowerOpen) * b;
+        rightEye.upperLid.rotation.x = leftEye.upperLid.rotation.x;
+        rightEye.lowerLid.rotation.x = leftEye.lowerLid.rotation.x;
+
+        // Apply Happiness Shape Key
+        const h = sceneState.happyValue;
+        mouthMesh.scale.set(1 + h * 0.35, 1 + h * 0.45, 1);
+        mouthGroup.position.y = -0.18 + h * 0.1;
+
+        // Shape keys are applied by applyShapeKeys() from the slider events; the
+        // frame loop deliberately does not touch morphTargetInfluences.
+
+        // Update Blender-style 3D bone cones every frame when visible
+        updateCustomOctahedralBones();
+
+        // Gentle particle drift
+        particles.rotation.y = t * 0.03;
+
+        renderer.render(scene, camera);
+      }
+
+      // Initialize first slide and start loop
+      goToSlide(0);
+      resizeCanvas();
+      animate();
+    });
+  </script>
+</body>
+</html>
